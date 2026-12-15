@@ -75,8 +75,16 @@ def graphique(score, contributions, x=None):
     return "/tmp/inference_svm.png"
 
 
-def predire(type_operation, amount, oldbalanceOrg, newbalanceOrig,
-            oldbalanceDest, newbalanceDest):
+def predire(type_operation, amount, oldbalanceOrg, oldbalanceDest, scenario):
+    # Soldes après calculés automatiquement, pas saisis à la main.
+    if scenario.startswith("Fraude"):
+        # Compte vidé : l'émetteur tombe à 0, le destinataire ne reçoit rien.
+        newbalanceOrig = 0
+        newbalanceDest = 0
+    else:
+        newbalanceOrig = oldbalanceOrg - amount
+        newbalanceDest = (oldbalanceDest + amount
+                          if type_operation == "TRANSFER" else 0)
     # Même feature engineering que pendant l'entraînement.
     error_balance_orig = newbalanceOrig + amount - oldbalanceOrg
     error_balance_dest = oldbalanceDest + amount - newbalanceDest
@@ -105,12 +113,14 @@ def predire(type_operation, amount, oldbalanceOrg, newbalanceOrig,
     score = float(modele.decision_function(x)[0])
     contributions = modele.w * x[0]
     if score >= SEUIL:
-        verdict = " FRAUDE PROBABLE — bloquer et vérifier"
+        verdict = "FRAUDE PROBABLE — bloquer et vérifier"
     else:
-        verdict = " Transaction normale"
+        verdict = "Transaction normale"
     texte = (f"{verdict}\n"
             f"Score du SVM : {score:.2f} (seuil d'alerte : {SEUIL:.2f})\n"
-            f"Écart de solde émetteur : {error_balance_orig:,.0f}\n"
+            f"Solde émetteur après (calculé) : {newbalanceOrig:,.0f}\n"
+             f"Solde destinataire après (calculé) : {newbalanceDest:,.0f}\n"
+             f"Écart de solde émetteur : {error_balance_orig:,.0f}\n"
             f"Écart de solde destinataire : {error_balance_dest:,.0f}"
             .replace(",", " "))
     if alertes:
@@ -125,9 +135,11 @@ demo = gr.Interface(
                  label="Type d'opération"),
         gr.Number(value=50000, label="Montant"),
         gr.Number(value=80000, label="Solde émetteur avant"),
-        gr.Number(value=30000, label="Solde émetteur après"),
         gr.Number(value=10000, label="Solde destinataire avant"),
-        gr.Number(value=60000, label="Solde destinataire après"),
+        gr.Radio(["Normal (soldes calculés automatiquement)",
+                  "Fraude (compte vidé)"],
+                 value="Normal (soldes calculés automatiquement)",
+                 label="Scénario"),
     ],
     outputs=[gr.Textbox(label="Verdict du SVM", lines=5),
              gr.Image(label="Visualisation de l'inférence (cliquez pour agrandir)")],
@@ -138,9 +150,9 @@ demo = gr.Interface(
         "destinataire 0 avant et 0 après. Les écarts de solde explosent, "
         "le score dépasse le seuil."),
     examples=[
-        ["TRANSFER", 50000, 80000, 30000, 10000, 60000],   # normale
-        ["TRANSFER", 50000, 80000, 0, 0, 0],               # fraude
-        ["CASH_OUT", 200000, 200000, 0, 0, 0],             # retrait total
+        ["TRANSFER", 50000, 80000, 10000, "Normal (soldes calculés automatiquement)"],
+        ["TRANSFER", 50000, 80000, 0, "Fraude (compte vidé)"],
+        ["CASH_OUT", 200000, 200000, 0, "Fraude (compte vidé)"],
     ],
 )
 
