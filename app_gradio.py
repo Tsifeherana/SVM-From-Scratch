@@ -88,9 +88,9 @@ def predire(type_operation, amount, oldbalanceOrg, newbalanceOrig,
     score = float(modele.decision_function(x)[0])
     contributions = modele.w * x[0]
     if score >= SEUIL:
-        verdict = "🚨 FRAUDE PROBABLE — bloquer et vérifier"
+        verdict = "FRAUDE PROBABLE — bloquer et vérifier"
     else:
-        verdict = "✅ Transaction normale"
+        verdict = "Transaction normale"
     texte = (f"{verdict}\n"
             f"Score du SVM : {score:.2f} (seuil d'alerte : {SEUIL:.2f})\n"
             f"Écart de solde émetteur : {error_balance_orig:,.0f}\n"
