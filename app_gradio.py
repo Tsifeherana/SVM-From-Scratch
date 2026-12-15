@@ -68,7 +68,11 @@ def graphique(score, contributions, x=None):
     ax3.set_title("Hyperplan et marge maximale", fontsize=20)
     ax3.legend(fontsize=14)
     fig.tight_layout()
-    return fig
+    # Image haute résolution : dans Gradio, un clic sur l'image l'agrandit
+    # en plein écran (fonction zoom).
+    fig.savefig("/tmp/inference_svm.png", dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    return "/tmp/inference_svm.png"
 
 
 def predire(type_operation, amount, oldbalanceOrg, newbalanceOrig,
@@ -111,7 +115,7 @@ demo = gr.Interface(
         gr.Number(value=60000, label="Solde destinataire après"),
     ],
     outputs=[gr.Textbox(label="Verdict du SVM", lines=5),
-             gr.Plot(label="Visualisation de l'inférence")],
+             gr.Image(label="Visualisation de l'inférence (cliquez pour agrandir)")],
     title="Détection de fraude — SVM from scratch",
     description=(
         "Essayez une transaction normale (soldes cohérents), puis une fraude : "
