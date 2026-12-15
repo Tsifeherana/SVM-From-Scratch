@@ -89,17 +89,32 @@ def predire(type_operation, amount, oldbalanceOrg, newbalanceOrig,
     x = transformer_log(x)
     x = (x - MU) / SIGMA
 
+    # Contrôles de cohérence : on signale les cas illogiques, sans bloquer.
+    alertes = []
+    if amount <= 0:
+        alertes.append("montant nul ou négatif")
+    if min(oldbalanceOrg, newbalanceOrig, oldbalanceDest, newbalanceDest) < 0:
+        alertes.append("solde négatif")
+    if amount > oldbalanceOrg and newbalanceOrig > 0:
+        alertes.append("montant supérieur au solde émetteur, mais solde après non nul")
+    if newbalanceOrig > oldbalanceOrg:
+        alertes.append("le solde émetteur augmente après un envoi")
+    if type_operation == "TRANSFER" and newbalanceDest < oldbalanceDest:
+        alertes.append("le solde destinataire diminue après une réception")
+
     score = float(modele.decision_function(x)[0])
     contributions = modele.w * x[0]
     if score >= SEUIL:
-        verdict = "FRAUDE PROBABLE — bloquer et vérifier"
+        verdict = " FRAUDE PROBABLE — bloquer et vérifier"
     else:
-        verdict = "Transaction normale"
+        verdict = " Transaction normale"
     texte = (f"{verdict}\n"
             f"Score du SVM : {score:.2f} (seuil d'alerte : {SEUIL:.2f})\n"
             f"Écart de solde émetteur : {error_balance_orig:,.0f}\n"
             f"Écart de solde destinataire : {error_balance_dest:,.0f}"
             .replace(",", " "))
+    if alertes:
+        texte += "\nAttention, cas incohérent : " + " ; ".join(alertes) + "."
     return texte, graphique(score, contributions, x[0])
 
 
