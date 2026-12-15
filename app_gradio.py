@@ -128,33 +128,46 @@ def predire(type_operation, amount, oldbalanceOrg, oldbalanceDest, scenario):
     return texte, graphique(score, contributions, x[0])
 
 
-demo = gr.Interface(
-    fn=predire,
-    inputs=[
-        gr.Radio(["TRANSFER", "CASH_OUT"], value="TRANSFER",
-                 label="Type d'opération"),
-        gr.Number(value=50000, label="Montant"),
-        gr.Number(value=80000, label="Solde émetteur avant"),
-        gr.Number(value=10000, label="Solde destinataire avant"),
-        gr.Radio(["Normal (soldes calculés automatiquement)",
-                  "Fraude (compte vidé)"],
-                 value="Normal (soldes calculés automatiquement)",
-                 label="Scénario"),
-    ],
-    outputs=[gr.Textbox(label="Verdict du SVM", lines=5),
-             gr.Image(label="Visualisation de l'inférence (cliquez pour agrandir)")],
-    title="Détection de fraude — SVM from scratch",
-    description=(
-        "Essayez une transaction normale (soldes cohérents), puis une fraude : "
-        "montant 50 000, émetteur 80 000 avant et 0 après, "
-        "destinataire 0 avant et 0 après. Les écarts de solde explosent, "
-        "le score dépasse le seuil."),
-    examples=[
-        ["TRANSFER", 50000, 80000, 10000, "Normal (soldes calculés automatiquement)"],
-        ["TRANSFER", 50000, 80000, 0, "Fraude (compte vidé)"],
-        ["CASH_OUT", 200000, 200000, 0, "Fraude (compte vidé)"],
-    ],
-)
+with gr.Blocks(title="Détection de fraude — SVM from scratch") as demo:
+    gr.Markdown("# Détection de fraude — SVM from scratch")
+    gr.Markdown(
+        "Essayez une transaction normale (soldes calculés automatiquement), "
+        "puis le scénario fraude : le compte est vidé, les écarts de solde "
+        "explosent, le score dépasse le seuil.")
+    type_operation = gr.Radio(["TRANSFER", "CASH_OUT"], value="TRANSFER",
+                              label="Type d'opération")
+    amount = gr.Number(value=50000, label="Montant")
+    oldbalanceOrg = gr.Number(value=80000, label="Solde émetteur avant")
+    # Pas de destinataire pour un CASH_OUT : le champ se masque.
+    oldbalanceDest = gr.Number(value=10000, label="Solde destinataire avant",
+                               visible=True)
+    scenario = gr.Radio(["Normal (soldes calculés automatiquement)",
+                         "Fraude (compte vidé)"],
+                        value="Normal (soldes calculés automatiquement)",
+                        label="Scénario")
+    bouton = gr.Button("Prédire", variant="primary")
+    verdict = gr.Textbox(label="Verdict du SVM", lines=7)
+    image = gr.Image(label="Visualisation de l'inférence (cliquez pour agrandir)")
+
+    def basculer_destinataire(type_op):
+        return gr.update(visible=(type_op == "TRANSFER"),
+                         value=10000 if type_op == "TRANSFER" else 0)
+
+    type_operation.change(basculer_destinataire, inputs=type_operation,
+                          outputs=oldbalanceDest)
+    bouton.click(predire,
+                 inputs=[type_operation, amount, oldbalanceOrg,
+                         oldbalanceDest, scenario],
+                 outputs=[verdict, image])
+    gr.Examples(
+        examples=[
+            ["TRANSFER", 50000, 80000, 10000, "Normal (soldes calculés automatiquement)"],
+            ["TRANSFER", 50000, 80000, 0, "Fraude (compte vidé)"],
+            ["CASH_OUT", 200000, 200000, 0, "Fraude (compte vidé)"],
+        ],
+        inputs=[type_operation, amount, oldbalanceOrg, oldbalanceDest, scenario],
+    )
+
 
 if __name__ == "__main__":
     demo.launch()
