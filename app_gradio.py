@@ -32,19 +32,19 @@ NOMS = ["montant", "solde émetteur avant", "solde émetteur après",
 
 
 def graphique(score, contributions, x=None):
-    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(18, 6),
-                                   gridspec_kw={"width_ratios": [1, 1.4, 1.4]})
+    fig, (ax1, ax2, ax3) = plt.subplots(1, 3, figsize=(20, 8),
+                                   gridspec_kw={"width_ratios": [1, 1.2, 2.2]})
     couleur = "#C0392B" if score >= SEUIL else "#1A2B4A"
     ax1.barh(["score"], [score], color=couleur, height=0.45)
     ax1.axvline(SEUIL, color="#C0392B", linestyle="--", linewidth=2,
                 label=f"seuil = {SEUIL:.2f}")
     ax1.axvline(0, color="black", linewidth=0.8)
-    ax1.set_title(f"Score du SVM : {score:.2f}")
+    ax1.set_title(f"Score du SVM : {score:.2f}", fontsize=16)
     ax1.legend()
     couleurs = ["#C0392B" if c > 0 else "#1A2B4A" for c in contributions]
     ax2.barh(NOMS[::-1], contributions[::-1], color=couleurs[::-1])
     ax2.axvline(0, color="black", linewidth=0.8)
-    ax2.set_title("Contribution de chaque variable au score (w_j x x_j)")
+    ax2.set_title("Contribution de chaque variable au score (w_j x x_j)", fontsize=16)
     # Position de la transaction par rapport à la frontière et à la marge :
     # schéma 2D, l'étoile est placée selon le score (distance signée à la frontière).
     rng = np.random.default_rng(0)
@@ -62,11 +62,11 @@ def graphique(score, contributions, x=None):
     # Étoile : position le long de la direction perpendiculaire à la frontière,
     # proportionnelle à l'écart du score au seuil.
     d = np.clip((score - SEUIL) / 6.0, -2.2, 2.2)
-    ax3.scatter([0.57 * d], [0.82 * d], color="orange", s=320, marker="*",
+    ax3.scatter([0.57 * d], [0.82 * d], color="orange", s=600, marker="*",
                 edgecolors="black", zorder=5, label="Cette transaction")
     ax3.set_xticks([]); ax3.set_yticks([])
-    ax3.set_title("Hyperplan et marge maximale")
-    ax3.legend(fontsize=11)
+    ax3.set_title("Hyperplan et marge maximale", fontsize=20)
+    ax3.legend(fontsize=14)
     fig.tight_layout()
     return fig
 
@@ -88,9 +88,9 @@ def predire(type_operation, amount, oldbalanceOrg, newbalanceOrig,
     score = float(modele.decision_function(x)[0])
     contributions = modele.w * x[0]
     if score >= SEUIL:
-        verdict = "FRAUDE PROBABLE — bloquer et vérifier"
+        verdict = "🚨 FRAUDE PROBABLE — bloquer et vérifier"
     else:
-        verdict = "Transaction normale"
+        verdict = "✅ Transaction normale"
     texte = (f"{verdict}\n"
             f"Score du SVM : {score:.2f} (seuil d'alerte : {SEUIL:.2f})\n"
             f"Écart de solde émetteur : {error_balance_orig:,.0f}\n"
